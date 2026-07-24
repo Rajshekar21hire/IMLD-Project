@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Globe, Users, Wind, HeartPulse, Megaphone, Quote } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Globe, Users, Wind, HeartPulse, Megaphone, Quote, MessageSquare, X, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -20,6 +20,7 @@ import {
 } from 'recharts';
 import { storyAPI } from '../services/api';
 import { storyModes } from '../data/storyModes';
+import { FEEDBACK_LINKS } from '../data/feedbackLinks';
 import { storyThemes } from '../data/storyThemeData';
 import { StoryMode, StoryTheme, StorySection, StoryCategoryBlock } from '../data/storyTypes';
 import { DotPlot } from '../components/BubbleMatrix';
@@ -554,6 +555,57 @@ export const DashboardPage: React.FC = () => {
   const [storyThreeTestimonialsError, setStoryThreeTestimonialsError] = useState('');
   const [storyThreeTestimonialsProvider, setStoryThreeTestimonialsProvider] = useState('');
   const [storyThreeHumanTestimonialsRequested, setStoryThreeHumanTestimonialsRequested] = useState(false);
+
+  // ── End-of-section feedback popups (Human / AI-Ollama / Agentic) ─────────
+  // Re-prompts every time the visitor scrolls back to a section's end, rather than dismissing
+  // for good - dismissing (X) only hides it until the sentinel leaves and re-enters the viewport.
+  const [sectionFeedbackVisible, setSectionFeedbackVisible] = useState<Record<StoryMode, boolean>>({
+    human: false,
+    ai: false,
+    agentic: false,
+  });
+  const sectionFeedbackDismissedRef = useRef<Record<StoryMode, boolean>>({
+    human: false,
+    ai: false,
+    agentic: false,
+  });
+  const humanSectionEndRef = useRef<HTMLDivElement>(null);
+  const aiSectionEndRef = useRef<HTMLDivElement>(null);
+  const agenticSectionEndRef = useRef<HTMLDivElement>(null);
+
+  const dismissSectionFeedback = (mode: StoryMode) => {
+    sectionFeedbackDismissedRef.current[mode] = true;
+    setSectionFeedbackVisible((current) => ({ ...current, [mode]: false }));
+  };
+
+  useEffect(() => {
+    const targets: Array<{ mode: StoryMode; el: HTMLDivElement | null }> = [
+      { mode: 'human', el: humanSectionEndRef.current },
+      { mode: 'ai', el: aiSectionEndRef.current },
+      { mode: 'agentic', el: agenticSectionEndRef.current },
+    ];
+    const observers: IntersectionObserver[] = [];
+    targets.forEach(({ mode, el }) => {
+      if (!el) return;
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            if (!sectionFeedbackDismissedRef.current[mode]) {
+              setSectionFeedbackVisible((current) => ({ ...current, [mode]: true }));
+            }
+          } else {
+            // Left the section - clear the dismissal so scrolling back in prompts again.
+            sectionFeedbackDismissedRef.current[mode] = false;
+            setSectionFeedbackVisible((current) => ({ ...current, [mode]: false }));
+          }
+        },
+        { threshold: 0.4 }
+      );
+      observer.observe(el);
+      observers.push(observer);
+    });
+    return () => observers.forEach((observer) => observer.disconnect());
+  }, [selectedMode, selectedThemeId, deepDiveNarrative]);
 
   const selectedTheme = useMemo(
     () => sidebarThemes.find((theme) => theme.id === selectedThemeId) ?? sidebarThemes[0] ?? storyThemes[0],
@@ -2219,6 +2271,20 @@ export const DashboardPage: React.FC = () => {
                 {canShowStoryThreeAiSections && selectedMode === 'agentic' && (
                   <div className="ss-structural w-full">
                     <AgenticAiSection />
+                    <div ref={agenticSectionEndRef} className="flex justify-center pb-10">
+                      <a
+                        href={FEEDBACK_LINKS.agentic}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-black shadow-sm transition-colors hover:bg-sky-50"
+                      >
+                        <MessageSquare className="h-3 w-3" />
+                        Share feedback on Agentic AI
+                      </a>
+                    </div>
+                    {sectionFeedbackVisible.agentic && (
+                      <SectionFeedbackPopup mode="agentic" onDismiss={() => dismissSectionFeedback('agentic')} />
+                    )}
                   </div>
                 )}
 
@@ -2536,7 +2602,25 @@ export const DashboardPage: React.FC = () => {
                       <p className="text-base text-slate-600">Generating the AI narrative...</p>
                     )}
 
-                    {deepDiveNarrative[deepDiveMode] && <DeepDiveFlowSection />}
+                    {deepDiveNarrative[deepDiveMode] && (
+                      <>
+                        <DeepDiveFlowSection />
+                        <div ref={aiSectionEndRef} className="flex justify-center pb-10">
+                          <a
+                            href={FEEDBACK_LINKS.ai}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-black shadow-sm transition-colors hover:bg-sky-50"
+                          >
+                            <MessageSquare className="h-3 w-3" />
+                            Share feedback on AI / Ollama Generated
+                          </a>
+                        </div>
+                        {sectionFeedbackVisible.ai && (
+                          <SectionFeedbackPopup mode="ai" onDismiss={() => dismissSectionFeedback('ai')} />
+                        )}
+                      </>
+                    )}
                   </>
                 )}
 
@@ -2909,7 +2993,20 @@ export const DashboardPage: React.FC = () => {
                       
                       </section>
 
-              
+                      <div ref={humanSectionEndRef} className="flex justify-center pb-10">
+                        <a
+                          href={FEEDBACK_LINKS.human}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold text-black shadow-sm transition-colors hover:bg-sky-50"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          Share feedback on Human Generated
+                        </a>
+                      </div>
+                      {sectionFeedbackVisible.human && (
+                        <SectionFeedbackPopup mode="human" onDismiss={() => dismissSectionFeedback('human')} />
+                      )}
                         </>
                       ) : null}
                     </div>
@@ -2933,4 +3030,43 @@ export const DashboardPage: React.FC = () => {
   );
 };
 
+function SectionFeedbackPopup({ mode, onDismiss }: { mode: StoryMode; onDismiss: () => void }) {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 w-[calc(100%-3rem)] max-w-sm animate-[ss-fade-up_0.4s_ease-out_both] rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl shadow-blue-900/20">
+      <style>{`
+        @keyframes ss-fade-up {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss feedback prompt"
+        className="absolute right-3 top-3 text-slate-400 transition-colors hover:text-slate-600"
+      >
+        <X className="h-4 w-4" />
+      </button>
+      <div className="flex items-start gap-3 pr-4">
+        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100">
+          <MessageSquare className="h-5 w-5 text-blue-600" />
+        </div>
+        <div>
+          <p className="font-semibold text-slate-900">Enjoying AirStory?</p>
+          <p className="mt-1 text-sm text-slate-600">We'd love your valuable feedback here to help us improve.</p>
+          <a
+            href={FEEDBACK_LINKS[mode]}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onDismiss}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+          >
+            Give Feedback
+            <ChevronRight className="h-4 w-4" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
