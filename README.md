@@ -10,7 +10,7 @@ An intelligent, interactive web portal that transforms air quality data into com
 - **Realtime Pollution Feed** — Live pollution readings with auto-refresh
 - **Analytics Dashboard** — Trend charts, bar charts, and distribution graphs
 - **Interactive Filtering** — Filter by country, city, pollution type, and time range
-- **User Rating System** — Rate generated stories with detailed feedback
+- **Feedback Collection** — Per-section and end-of-story feedback links for each storytelling mode
 - **Health Impact Information** — Health implications per pollutant and population group
 
 ## AI Providers
@@ -189,9 +189,10 @@ IMLD Project/
 │   └── .env.example
 ├── frontend/
 │   └── src/
-│       ├── components/      # FilterComponent, StoryDisplay, ChatWidget, etc.
-│       ├── pages/           # HomePage, DashboardPage, LiveMapPage, RealtimePollutionPage
+│       ├── components/      # FilterComponent, ChatWidget, storytelling visuals, etc.
+│       ├── pages/           # HomePage, DashboardPage, AnalyticsPage, RealtimePollutionPage, AboutPage
 │       ├── services/        # API client
+│       ├── data/            # Story modes, themes, feedback links, static datasets
 │       └── hooks/           # useFilters
 └── README.md
 ```

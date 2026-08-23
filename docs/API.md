@@ -240,6 +240,8 @@ Currently, the API is open (no authentication required). For production, add API
 
 ## Rating Endpoints
 
+> These endpoints are fully functional but are not currently called by the frontend UI — the app currently collects feedback via external per-section links instead (see `frontend/src/data/feedbackLinks.ts`).
+
 ### 1. Add Rating
 **Endpoint:** `POST /ratings/story/<story_id>`
 
@@ -296,6 +298,85 @@ Currently, the API is open (no authentication required). For production, add API
   "count": 2
 }
 ```
+
+---
+
+## Chat Endpoints
+
+Ask follow-up questions about a generated story. Answers are produced by the same AI provider configured via `CHAT_PROVIDER` (Ollama by default, or Claude/Gemini).
+
+### 1. Ask a Question
+**Endpoint:** `POST /chat/ask`
+
+**Request Body:**
+```json
+{
+  "story_id": 1,
+  "question": "How does this compare to last month?",
+  "provider": "ollama"
+}
+```
+`provider` is optional — omit it to use the configured default.
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "question": "How does this compare to last month?",
+    "answer": "...",
+    "provider": "ollama"
+  }
+}
+```
+
+---
+
+### 2. Get Conversation History
+**Endpoint:** `GET /chat/history/<story_id>`
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "story_id": 1,
+    "conversation": [
+      { "question": "...", "answer": "...", "provider": "ollama" }
+    ]
+  }
+}
+```
+
+---
+
+### 3. Clear Conversation History
+**Endpoint:** `DELETE /chat/history/<story_id>`
+
+**Response:**
+```json
+{ "success": true, "message": "Conversation history cleared" }
+```
+
+---
+
+### 4. Get Suggested Questions
+**Endpoint:** `GET /chat/suggestions/<story_id>`
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "suggestions": [
+      "How does <city>'s pm25 compare to other cities?",
+      "What are the health risks in <city> with current pollution levels?"
+    ]
+  }
+}
+```
+
+> Note: conversation history is stored in memory on the backend process, not the database — it resets on server restart.
 
 ---
 
@@ -406,7 +487,7 @@ Future plan: Support `/api/v2/` for backward compatibility
 ## CORS Configuration
 The API accepts requests from configured origins in `.env`:
 ```
-CORS_ORIGINS=http://localhost:3000,http://localhost:5000
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:5000
 ```
 
 ---
