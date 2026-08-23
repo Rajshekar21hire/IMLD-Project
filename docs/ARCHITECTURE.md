@@ -5,8 +5,8 @@
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Frontend (React)                         │
-│  - Pages: Home, Dashboard                                      │
-│  - Components: Filter, Story, Charts, Rating                  │
+│  - Pages: Home, Dashboard, Analytics, Realtime, About           │
+│  - Components: Filter, ChatWidget, storytelling visuals, Charts │
 │  - State Management: Context API                              │
 │  - API Client: Axios                                          │
 │  - Styling: Tailwind CSS                                      │
@@ -19,18 +19,23 @@
 │  │ Routes Layer                                             │  │
 │  │ - /api/data - Air quality data endpoints               │  │
 │  │ - /api/stories - Story generation & retrieval          │  │
-│  │ - /api/ratings - User ratings & feedback               │  │
+│  │ - /api/ratings - Story rating endpoints (backend only, │  │
+│  │   not currently wired into the frontend UI)            │  │
+│  │ - /api/chat - Follow-up chat about a generated story   │  │
 │  └────────────────────────┬─────────────────────────────────┘  │
 │                           │                                      │
 │  ┌────────────────────────▼─────────────────────────────────┐  │
 │  │ Services Layer                                           │  │
 │  │ - DataService: Data processing & queries               │  │
 │  │ - StoryService: Story creation & management            │  │
+│  │ - ChatProviderService: Routes to Ollama/Claude/Gemini   │  │
+│  │ - LiveAirQualityService: Live/world AQI data            │  │
 │  └────────────────────────┬─────────────────────────────────┘  │
 │                           │                                      │
 │  ┌────────────────────────▼─────────────────────────────────┐  │
 │  │ AI Agent Layer                                           │  │
 │  │ - StoryAgent: Generates narratives from data           │  │
+│  │ - ClaudeAgent: Claude-backed narrative generation        │  │
 │  └────────────────────────┬─────────────────────────────────┘  │
 │                           │                                      │
 │  ┌────────────────────────▼─────────────────────────────────┐  │
@@ -51,49 +56,50 @@
 ## Component Hierarchy
 
 ```
-App
+App (routes: /, /dashboard, /analytics, /realtime, /about)
 ├── HomePage
-│   └── Features showcase
+│   └── World AQI map (react-simple-maps) + city highlights
 │
-├── DashboardPage
+├── DashboardPage (the "Story Studio")
 │   ├── FilterComponent
 │   │   └── Country/City/Type selection
 │   │
-│   ├── StoryDisplay
-│   │   ├── Story metadata
-│   │   ├── Key insights
-│   │   ├── Main narrative
-│   │   ├── Recommendations
-│   │   └── Rating button
-│   │
-│   ├── RatingModal
-│   │   ├── Star ratings
-│   │   ├── Detailed feedback
-│   │   └── Email capture
-│   │
+│   ├── Story modes (human-written vs AI-generated) & story themes
+│   ├── Agentic storytelling sections (haze/fog visuals, typing effects, etc.)
+│   ├── ChatWidget — follow-up Q&A about the generated story
+│   ├── Per-section feedback links (external form, see data/feedbackLinks.ts)
 │   └── Charts
 │       ├── Trend chart (Recharts)
 │       └── Distribution chart
+│
+├── AnalyticsPage
+│   └── Trend charts, bar charts, distribution graphs
+│
+├── RealtimePollutionPage
+│   └── Live pollution feed with auto-refresh
+│
+└── AboutPage
+    └── Project/team information
 ```
+
+> Note: `StoryDisplay` and `RatingModal` (a generic story-card + 5-star rating UI) exist in git history but are not rendered anywhere in the current app — they were superseded by the bespoke Story Studio UI in `DashboardPage` and the external feedback-link flow above.
 
 ## Data Flow
 
 ### Story Generation Flow
-1. User selects filters (country, city, pollution type, days)
-2. Frontend sends POST request to `/api/stories/generate`
+1. User selects filters (country, city, pollution type, days) and a story mode/theme
+2. Frontend sends POST request to `/api/stories/generate` (or `theme-story`/`humanize-story`)
 3. Backend DataService fetches matching AirQualityData
-4. AI StoryAgent analyzes data and generates narrative
+4. ChatProviderService dispatches to the configured AI provider (Ollama by default, or Claude/Gemini) and the StoryAgent/ClaudeAgent analyzes data and generates narrative
 5. Story saved to database
 6. Story returned to frontend with formatting
-7. Frontend displays story with visualizations
+7. Frontend displays the story with visualizations, and the ChatWidget allows follow-up questions via `/api/chat/ask`
 
-### Rating Flow
-1. User clicks "Rate Story" button
-2. RatingModal opens
-3. User provides ratings and feedback
-4. Frontend sends POST to `/api/ratings/story/{id}`
-5. Rating saved to database
-6. Average rating recalculated and displayed
+### Feedback Flow
+1. At the end of each story section/mode, a feedback link (external Google Form, defined in `frontend/src/data/feedbackLinks.ts`) is surfaced to the user
+2. Submissions are collected outside the app (Google Forms), not persisted to the app's database
+
+> The backend still exposes `/api/ratings/*` (in-app 1–5 star rating + `StoryRating` model), but no current frontend UI calls it — the project moved to the external feedback-link flow above.
 
 ## Key Design Patterns
 
@@ -163,8 +169,8 @@ Data Points → Analysis → Insights → Narrative → Story Object
 1. **Database**: Switch from SQLite to PostgreSQL
 2. **Caching**: Add Redis for frequently accessed data
 3. **API**: Add API rate limiting and authentication
-4. **Frontend**: Implement code splitting with React.lazy
-5. **AI**: Use advanced models from OpenAI or other providers
+4. **Frontend**: Route-level code splitting is already implemented with `React.lazy` in `App.tsx`
+5. **AI**: Multiple providers already supported (Ollama default, Claude, Gemini) via `ChatProviderService`
 6. **Analytics**: Add tracking for user behavior
 
 ## Testing Strategy
@@ -181,4 +187,4 @@ Data Points → Analysis → Insights → Narrative → Story Object
 
 ## Deployment Guide
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for production deployment instructions.
+See the Docker section in the root [README.md](../README.md) and [docker-compose.yml](../docker-compose.yml) for deployment instructions.

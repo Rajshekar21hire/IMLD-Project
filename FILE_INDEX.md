@@ -6,7 +6,7 @@
 **Start here**: [QUICKSTART.md](./QUICKSTART.md) (5 min read)
 - Get the application running in 5 minutes
 - Learn basic usage
-- Run your first story generation
+- Generate your first story
 
 ### 2️⃣ Want Full Details?
 **Read here**: [README.md](./README.md) (15 min read)
@@ -31,17 +31,16 @@
 
 ### 5️⃣ Building with the API?
 **Explore here**: [docs/API.md](./docs/API.md) (20 min read)
-- All 12+ API endpoints
+- Data, story, rating, and chat API endpoints
 - Request/response examples
 - Error handling
 - Code examples with cURL
 
-### 6️⃣ Project Completion Summary?
+### 6️⃣ Project Overview Summary?
 **Review here**: [PROJECT_SUMMARY.md](./PROJECT_SUMMARY.md) (10 min read)
 - What was built
 - Technology stack
 - Features overview
-- Deployment ready status
 
 ---
 
@@ -51,39 +50,51 @@
 ```
 IMLD Project/
 ├── README.md                 ← START HERE (comprehensive guide)
-├── QUICKSTART.md            ← OR START HERE (5-min setup)
-├── PROJECT_SUMMARY.md       ← Project completion overview
-├── .gitignore               ← Git configuration
-└── FILE_INDEX.md            ← YOU ARE HERE
+├── QUICKSTART.md             ← OR START HERE (5-min setup)
+├── PROJECT_SUMMARY.md        ← Project overview summary
+├── docker-compose.yml        ← Docker Compose (frontend + backend + Ollama)
+├── data/                     ← waqi-airquality-master-dataset.csv
+├── .gitignore                ← Git configuration
+└── FILE_INDEX.md             ← YOU ARE HERE
 ```
 
 ### Backend Directory
 ```
 backend/
 ├── run.py                           ← START BACKEND SERVER
+├── wsgi.py                          ← Gunicorn entry point
 ├── requirements.txt                 ← Python dependencies
 ├── .env.example                     ← Copy to .env and configure
+├── Dockerfile                       ← Backend container image
+├── scripts/
+│   └── warm_ollama_cache.py         ← Pre-generates the Ollama response cache seed
+├── tests/                           ← Pytest suite
+│   ├── test_api.py
+│   ├── test_chat_provider_service.py
+│   └── test_data_service.py
 └── app/
     ├── __init__.py                  ← App factory
     ├── models/                      ← Database models
-    │   ├── __init__.py
     │   ├── data_models.py           ← AirQualityData model
-    │   └── story_models.py          ← DataStory, StoryRating models
+    │   ├── story_models.py          ← DataStory, StoryRating models
+    │   └── cache_models.py          ← Ollama response cache model
     ├── routes/                      ← REST API endpoints
-    │   ├── __init__.py
     │   ├── data_routes.py           ← /api/data/* endpoints
     │   ├── story_routes.py          ← /api/stories/* endpoints
-    │   └── rating_routes.py         ← /api/ratings/* endpoints
+    │   ├── rating_routes.py         ← /api/ratings/* endpoints (not currently called by the frontend)
+    │   └── chat_routes.py           ← /api/chat/* endpoints
     ├── services/                    ← Business logic
-    │   ├── __init__.py
     │   ├── data_service.py          ← Data processing
-    │   └── story_service.py         ← Story management
+    │   ├── story_service.py         ← Story management
+    │   ├── chat_provider_service.py ← Dispatches to Ollama/Claude/Gemini
+    │   └── live_air_quality_service.py ← Live/world AQI data
     ├── agents/                      ← AI components
-    │   ├── __init__.py
-    │   └── story_agent.py           ← Story generation engine
-    └── utils/                       ← Utility functions
-        └── __init__.py
+    │   ├── story_agent.py           ← Story generation engine
+    │   └── claude_agent.py          ← Claude-backed narrative generation
+    └── utils/                       ← Utility functions (placeholder)
 ```
+
+> Note: `backend/venv311/` is the local Python virtual environment. It exists on disk when set up locally per [README.md](./README.md) but is gitignored — a fresh clone will not have it until you create it.
 
 ### Frontend Directory
 ```
@@ -92,29 +103,42 @@ frontend/
 ├── tsconfig.json                    ← TypeScript configuration
 ├── tailwind.config.js               ← Tailwind CSS setup
 ├── postcss.config.js                ← PostCSS configuration
+├── Dockerfile / nginx.conf          ← Frontend container image + reverse proxy
 ├── .env.example                     ← Copy to .env and configure
 ├── public/
-│   └── index.html                   ← HTML template
+│   ├── index.html                   ← HTML template
+│   └── *.jpg                        ← Team photos (About page)
 └── src/
     ├── index.tsx                    ← React entry point
-    ├── App.tsx                      ← Main app component
-    ├── components/                  ← React components
+    ├── App.tsx                      ← Router + lazy-loaded pages
+    ├── components/                  ← 39 React components, incl.
     │   ├── FilterComponent.tsx      ← Data filtering UI
-    │   ├── StoryDisplay.tsx         ← Story renderer
-    │   ├── RatingModal.tsx          ← Rating form
-    │   └── Chart.tsx                ← Chart wrapper
-    ├── pages/                       ← Page components
-    │   ├── HomePage.tsx             ← Landing page
-    │   └── DashboardPage.tsx        ← Main dashboard
+    │   ├── ChatWidget.tsx           ← Follow-up chat about a story
+    │   ├── Chart.tsx                ← Chart wrapper
+    │   ├── OllamaCommentary.tsx / useOllamaText.ts  ← Streaming AI commentary
+    │   ├── Agentic*.tsx             ← Agentic storytelling visual effects
+    │   └── (bespoke Story Studio visuals — BubbleMatrix, InversionChamber,
+    │        RecoveryClock, SourceMixComparator, DeepDiveFlowSection, etc.)
+    ├── pages/                       ← 5 routed pages
+    │   ├── HomePage.tsx             ← Landing page + world AQI map
+    │   ├── DashboardPage.tsx        ← Story Studio (filters, story modes, charts)
+    │   ├── AnalyticsPage.tsx        ← Trend/bar/distribution charts
+    │   ├── RealtimePollutionPage.tsx← Live pollution feed
+    │   └── AboutPage.tsx            ← About the project/team
     ├── services/                    ← API client
     │   └── api.ts                   ← Axios instance & endpoints
+    ├── data/                        ← Static/reference data
+    │   ├── storyModes.ts / storyThemeData.ts / storyTypes.ts
+    │   ├── feedbackLinks.ts         ← External feedback form links per story mode
+    │   └── agenticMechanismData.ts
     ├── hooks/                       ← Custom React hooks
     │   └── useFilters.tsx           ← Filter state management
     ├── types/                       ← TypeScript definitions
-    │   └── index.ts                 ← Type definitions
+    │   ├── index.ts
+    │   └── react-simple-maps.d.ts   ← Type declarations for the map library
     └── styles/                      ← CSS & styling
-        ├── index.css                ← Global styles
-        └── App.css                  ← Component styles
+        ├── index.css
+        └── App.css
 ```
 
 ### Documentation Directory
@@ -135,13 +159,14 @@ docs/
 | [backend/run.py](./backend/run.py) | Start Flask server |
 | [frontend/package.json](./frontend/package.json) | Start React dev server |
 | [backend/requirements.txt](./backend/requirements.txt) | Install backend deps |
+| [docker-compose.yml](./docker-compose.yml) | Run everything (frontend + backend + Ollama) via Docker |
 
 ### To Understand the Architecture
 | File | Purpose |
 |------|---------|
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System design |
 | [backend/app/__init__.py](./backend/app/__init__.py) | App initialization |
-| [frontend/src/App.tsx](./frontend/src/App.tsx) | Frontend structure |
+| [frontend/src/App.tsx](./frontend/src/App.tsx) | Frontend routing structure |
 
 ### To Work with Data
 | File | Purpose |
@@ -150,21 +175,26 @@ docs/
 | [backend/app/services/data_service.py](./backend/app/services/data_service.py) | Data operations |
 | [backend/app/routes/data_routes.py](./backend/app/routes/data_routes.py) | Data endpoints |
 
-### To Work with Stories
+### To Work with Stories & Chat
 | File | Purpose |
 |------|---------|
 | [backend/app/models/story_models.py](./backend/app/models/story_models.py) | Story schema |
 | [backend/app/services/story_service.py](./backend/app/services/story_service.py) | Story operations |
+| [backend/app/services/chat_provider_service.py](./backend/app/services/chat_provider_service.py) | Ollama/Claude/Gemini dispatch |
 | [backend/app/agents/story_agent.py](./backend/app/agents/story_agent.py) | AI story generation |
 | [backend/app/routes/story_routes.py](./backend/app/routes/story_routes.py) | Story endpoints |
+| [backend/app/routes/chat_routes.py](./backend/app/routes/chat_routes.py) | Chat endpoints |
 
 ### To Understand the UI
 | File | Purpose |
 |------|---------|
 | [frontend/src/pages/HomePage.tsx](./frontend/src/pages/HomePage.tsx) | Home page |
-| [frontend/src/pages/DashboardPage.tsx](./frontend/src/pages/DashboardPage.tsx) | Dashboard |
+| [frontend/src/pages/DashboardPage.tsx](./frontend/src/pages/DashboardPage.tsx) | Story Studio dashboard |
+| [frontend/src/pages/AnalyticsPage.tsx](./frontend/src/pages/AnalyticsPage.tsx) | Analytics dashboard |
+| [frontend/src/pages/RealtimePollutionPage.tsx](./frontend/src/pages/RealtimePollutionPage.tsx) | Live pollution feed |
+| [frontend/src/pages/AboutPage.tsx](./frontend/src/pages/AboutPage.tsx) | About page |
 | [frontend/src/components/FilterComponent.tsx](./frontend/src/components/FilterComponent.tsx) | Filter UI |
-| [frontend/src/components/StoryDisplay.tsx](./frontend/src/components/StoryDisplay.tsx) | Story display |
+| [frontend/src/components/ChatWidget.tsx](./frontend/src/components/ChatWidget.tsx) | Chat UI |
 
 ### Configuration Files
 | File | Purpose |
@@ -182,7 +212,7 @@ docs/
 1. Read: [QUICKSTART.md](./QUICKSTART.md)
 2. Backend: `cd backend && python run.py`
 3. Frontend: `cd frontend && npm start`
-4. Open: http://localhost:3000
+4. Open: http://localhost:3001
 
 ### Task: Add Features
 1. Backend endpoint: Edit [backend/app/routes/](./backend/app/routes/)
@@ -203,13 +233,13 @@ docs/
 ### Task: Understand Data Flow
 1. Read: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 2. Data path: Models → Service → Routes → Frontend
-3. Story path: Raw Data → Analysis → Narrative → Display
+3. Story path: Raw Data → Analysis → AI Provider → Narrative → Display
 
 ### Task: Deploy to Production
 1. Read: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) (Scalability section)
 2. Set up: PostgreSQL, environment variables
 3. Build: `npm run build` (frontend)
-4. Deploy: Use Gunicorn, Nginx, Docker
+4. Deploy: Use Gunicorn, Nginx, Docker (see [docker-compose.yml](./docker-compose.yml))
 
 ---
 
@@ -221,6 +251,8 @@ GET    /api/data/countries
 GET    /api/data/cities?country=India
 GET    /api/data/filter?country=India&city=Delhi&days=30
 GET    /api/data/statistics?country=India&pollution_type=pm25
+GET    /api/data/live
+GET    /api/data/world-aqi
 POST   /api/data/sample-data
 ```
 
@@ -230,12 +262,21 @@ POST   /api/stories/generate
 GET    /api/stories
 GET    /api/stories/1
 GET    /api/stories/1/visualizations
+POST   /api/stories/theme-story
+POST   /api/stories/humanize-story
 ```
 
 ### Rating Endpoints
 ```
 POST   /api/ratings/story/1
 GET    /api/ratings/story/1
+```
+
+### Chat Endpoints
+```
+POST   /api/chat/ask
+GET    /api/chat/history/1
+GET    /api/chat/suggestions/1
 ```
 
 See [docs/API.md](./docs/API.md) for complete details.
@@ -263,6 +304,9 @@ See [docs/API.md](./docs/API.md) for complete details.
 1. Check: Backend running on `http://localhost:5000`
 2. Check: [frontend/.env](./frontend/.env) `REACT_APP_API_URL`
 3. Check: [backend/app/__init__.py](./backend/app/__init__.py) CORS config
+
+### Ollama / AI Story Generation Not Responding
+1. See the Troubleshooting section in [README.md](./README.md#troubleshooting)
 
 ---
 
@@ -333,23 +377,27 @@ API Integration
 - React: https://react.dev/
 - Tailwind CSS: https://tailwindcss.com/
 - SQLAlchemy: https://www.sqlalchemy.org/
+- Ollama: https://ollama.com/
 
 ---
 
 ## ✨ File Statistics
 
-| Component | Files | Lines of Code |
-|-----------|-------|--------------|
-| Backend Models | 2 | ~200 |
-| Backend Services | 2 | ~350 |
-| Backend Routes | 3 | ~200 |
-| Backend Agent | 1 | ~400 |
-| Frontend Components | 4 | ~600 |
-| Frontend Pages | 2 | ~400 |
-| Frontend Services | 1 | ~50 |
-| Frontend Hooks | 1 | ~50 |
-| Documentation | 5 | ~1000+ |
-| **Total** | **23** | **~3250+** |
+| Component | Files |
+|-----------|-------|
+| Backend Models | 3 |
+| Backend Routes | 4 |
+| Backend Services | 4 |
+| Backend Agents | 2 |
+| Backend Tests | 4 |
+| Frontend Components (incl. tests) | 39 |
+| Frontend Pages | 5 |
+| Frontend Data modules | 5 |
+| Frontend Services | 1 |
+| Frontend Hooks | 1 |
+| Documentation | 7 |
+
+*(Counts reflect tracked files as of this update — use `git ls-files <dir> | wc -l` to re-check.)*
 
 ---
 
@@ -374,9 +422,5 @@ API Integration
 4. **General help** → Review [README.md](./README.md)
 
 ---
-
-**Last Updated**: May 16, 2026  
-**Project Version**: 1.0.0  
-**Status**: ✅ Complete and Ready
 
 *Happy exploring! 🌍📊✨*

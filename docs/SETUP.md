@@ -4,8 +4,9 @@
 
 - **OS**: Windows, macOS, or Linux
 - **Python**: 3.8 or higher
-- **Node.js**: 16.x or higher
+- **Node.js**: 18 or 20 LTS (react-scripts 5 is not stable on Node 22/24)
 - **npm**: 8.x or higher
+- **Ollama**: for the default local AI provider (no API key needed)
 - **RAM**: 2GB minimum
 - **Disk Space**: 1GB minimum
 
@@ -34,12 +35,12 @@ cd backend
 #### 2. Create Virtual Environment
 ```bash
 # Windows
-python -m venv venv
-venv\Scripts\activate
+python -m venv venv311
+venv311\Scripts\activate
 
 # macOS/Linux
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv venv311
+source venv311/bin/activate
 ```
 
 #### 3. Install Dependencies
@@ -61,8 +62,16 @@ FLASK_ENV=development
 FLASK_DEBUG=True
 SECRET_KEY=your-secret-key-change-this
 DATABASE_URL=sqlite:///air_quality_portal.db
-OPENAI_API_KEY=your-openai-key-here
-CORS_ORIGINS=http://localhost:3000
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001
+
+# AI provider — Ollama is the default (free, local, no API key)
+CHAT_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2:3b
+
+# Optional: use Claude or Gemini instead — see README.md for details
+# CHAT_PROVIDER=claude
+# ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 #### 5. Initialize Database
@@ -95,46 +104,14 @@ Or create `.env` manually with:
 REACT_APP_API_URL=http://localhost:5000/api
 ```
 
-### Docker Setup (Optional)
+### Docker Setup (Optional, recommended)
 
-If you prefer Docker, create a `docker-compose.yml`:
+A [docker-compose.yml](../docker-compose.yml) already exists at the project root (frontend + backend + Ollama). No need to write your own — see the "Start with Docker" section of [README.md](../README.md) for the exact steps:
 
-```yaml
-version: '3.8'
-
-services:
-  backend:
-    build: ./backend
-    ports:
-      - "5000:5000"
-    environment:
-      - FLASK_ENV=development
-      - FLASK_DEBUG=True
-    volumes:
-      - ./backend:/app
-
-  frontend:
-    build: ./frontend
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-    environment:
-      - REACT_APP_API_URL=http://localhost:5000/api
-
-  database:
-    image: postgres:14
-    environment:
-      - POSTGRES_DB=air_quality
-      - POSTGRES_USER=air_user
-      - POSTGRES_PASSWORD=change_me
-    ports:
-      - "5432:5432"
-```
-
-Then run:
 ```bash
-docker-compose up
+cp .env.example .env
+docker compose up --build
+docker compose exec ollama ollama pull llama3.2:3b   # first time only
 ```
 
 ## Running the Application
@@ -170,9 +147,9 @@ cd frontend
 npm start
 ```
 
-The browser should automatically open at `http://localhost:3000`
+The browser should automatically open at `http://localhost:3001`
 
-If not, manually visit: http://localhost:3000
+If not, manually visit: http://localhost:3001
 
 ## Verification
 
@@ -188,7 +165,7 @@ curl http://localhost:5000/api/data/countries
 
 ### Frontend Verification
 
-1. Open browser at http://localhost:3000
+1. Open browser at http://localhost:3001
 2. You should see the AirStory home page
 3. Navigate to Dashboard
 4. Click "Add Sample Data" button
@@ -309,7 +286,7 @@ openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem -keyout key.pem -days 36
 
 1. Add sample data using the frontend
 2. Generate your first data story
-3. Rate and provide feedback
+3. Try the follow-up chat widget
 4. Explore different filter combinations
 5. Read the [Architecture Guide](./ARCHITECTURE.md) for more details
 6. Check [API Documentation](./API.md) for endpoint details
@@ -321,7 +298,7 @@ For issues during installation:
 1. Check troubleshooting section above
 2. Review error messages carefully
 3. Check that all prerequisites are installed
-4. Consult [FAQ](./FAQ.md) for common issues
+4. Check the Troubleshooting section in [README.md](../README.md)
 5. Open an issue on the repository
 
 ---
